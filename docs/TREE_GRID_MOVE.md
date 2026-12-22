@@ -90,12 +90,10 @@ Further nodeMove listeners stop after teardown/context replacement. Silent follo
 the existing mutation contract: technical UI invalidation and history still run,
 semantic beforeNodeMove/nodeMove and store change hooks are suppressed.
 
-One successful move adds one normal DataStore history step; veto/no-op adds none.
-data.undo()/redo() restore record/order snapshots, not expansion/selection. This
-uses existing history rules and does not clear history as cross-store move does.
-External writes are not merged into an older snapshot on undo. Demo Reset fixture
-reloads its records/selection/expansion; it does not introduce a new history-reset
-API or alter the store's parse/history contract.
+A successful move records one batch within the store history budget.
+A veto or no-op records none. Replay restores records and order. Expansion
+and selection remain UI state. A standalone write such as the demo's Reset
+parse clears the prior history. See [history limits](TYPES.md).
 
 ## Checked demo
 

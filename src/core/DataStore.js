@@ -5,6 +5,8 @@ export class DataStore {
   constructor(options = {}) {
     this.idField = options.idField ?? "id";
     this.getId = options.getId ?? null;
+    this._historyLimit = historyLimit(options.historyLimit ?? 100, "historyLimit");
+    this._historyRowLimit = historyLimit(options.historyRowLimit ?? 1_000_000, "historyRowLimit");
     this.events = new EventBus();
 
     this._items = [];
@@ -51,7 +53,7 @@ export class DataStore {
       this._items = nextItems;
       this._itemsById = nextMap;
       onAccepted?.();
-      this._emitChange(event);
+      this._emitChange(event, integration);
       return true;
     };
     // Internal single-store integrations may open their history batch only
@@ -112,7 +114,8 @@ export class DataStore {
     }
 
     const newItem = { ...oldItem, ...patch };
-    const newId = this.idOf(newItem, this._items.indexOf(oldItem));
+    const index = this._items.indexOf(oldItem);
+    const newId = this.idOf(newItem, index);
     if (!this._isCurrent(revision)) return false;
 
     if (newId !== id && this._itemsById.has(newId)) {
@@ -136,7 +139,6 @@ export class DataStore {
       return false;
     }
 
-    const index = this._items.indexOf(oldItem);
     this._items[index] = newItem;
     this._itemsById.delete(id);
     this._itemsById.set(newId, newItem);
@@ -210,6 +212,8 @@ export class DataStore {
     this._assertWritable("batch");
     if (typeof callback !== "function") throw new TypeError("DataStore.batch() requires a callback.");
     if (this._transaction) return callback(this);
+    const mutation = normalizeMutationOptions(options);
+    const record = options.history !== false && mutation.origin !== "undo" && mutation.origin !== "redo";
     const before = this.all();
     // Preserve index insertion order independently of row order (ID-changing
     // updates can reorder the map). Build its hash table only on rollback.
@@ -237,40 +241,78 @@ export class DataStore {
     this._transaction = null;
     if (transaction.events.length === 0) return result;
     const after = this.all();
-    if (options.history !== false && options.origin !== "undo" && options.origin !== "redo") {
-      this._undoStack.push({ before, after });
-      this._redoStack = [];
-    }
-    const event = this._createEvent("batch", options, {
+    if (record) this._recordHistory(before, after);
+    else this._clearHistory();
+    const event = this._createEvent("batch", mutation, {
       oldItems: before, items: after, changes: transaction.events
     });
-    this._emitChange(event, integration);
+    this._emitChange(event, { ...integration, preserveHistory: true });
     return result;
   }
 
   canUndo() { this._assertUsable("canUndo"); return this._undoStack.length > 0; }
   canRedo() { this._assertUsable("canRedo"); return this._redoStack.length > 0; }
 
+  clearHistory() {
+    this._assertWritable("clearHistory");
+    if (this._transaction || (!this.canUndo() && !this.canRedo())) return false;
+    this._clearHistory();
+    return true;
+  }
+
+  _clearHistory() {
+    this._undoStack.length = 0;
+    this._redoStack.length = 0;
+  }
+
+  _recordHistory(before, after) {
+    this._redoStack.length = 0;
+    if (!this._historyLimit || !this._historyRowLimit) return;
+    // Store only the replaced span. Public batch arrays stay independent.
+    let start = 0, endBefore = before.length, endAfter = after.length;
+    while (start < endBefore && start < endAfter && before[start] === after[start]) start++;
+    while (endBefore > start && endAfter > start && before[endBefore - 1] === after[endAfter - 1]) {
+      endBefore--;
+      endAfter--;
+    }
+    const size = endBefore + endAfter - 2 * start;
+    if (size > this._historyRowLimit) {
+      // Dropping only this edit would let older entries replay against unrelated data.
+      this._clearHistory();
+      return;
+    }
+    const stack = this._undoStack;
+    stack.push({ start, before: before.slice(start, endBefore), after: after.slice(start, endAfter) });
+    let remaining = this._historyRowLimit;
+    for (let i = stack.length - 1; i >= 0; i--) {
+      remaining -= stack[i].before.length + stack[i].after.length;
+      if (remaining < 0 || stack.length - i > this._historyLimit) {
+        stack.splice(0, i + 1);
+        break;
+      }
+    }
+  }
+
   undo(options = {}) {
-    this._assertWritable("undo");
-    if (this._transaction) return false;
-    const entry = this._undoStack.at(-1);
-    if (!entry) return false;
-    return this._parse(entry.before, { ...options, origin: "undo" }, () => {
-      this._undoStack.pop();
-      this._redoStack.push(entry);
-    });
+    return this._replay("undo", this._undoStack, this._redoStack, options);
   }
 
   redo(options = {}) {
-    this._assertWritable("redo");
-    if (this._transaction) return false;
-    const entry = this._redoStack.at(-1);
-    if (!entry) return false;
-    return this._parse(entry.after, { ...options, origin: "redo" }, () => {
-      this._redoStack.pop();
-      this._undoStack.push(entry);
-    });
+    return this._replay("redo", this._redoStack, this._undoStack, options);
+  }
+
+  _replay(origin, from, to, options) {
+    this._assertWritable(origin);
+    const entry = from.at(-1);
+    if (this._transaction || !entry) return false;
+    const { start, before, after } = entry;
+    const remove = origin === "undo" ? after : before;
+    const insert = origin === "undo" ? before : after;
+    const rows = this._items.slice(0, start).concat(insert, this._items.slice(start + remove.length));
+    return this._parse(rows, { ...options, origin }, () => {
+      from.pop();
+      to.push(entry);
+    }, { preserveHistory: true, current: () => from.at(-1) === entry });
   }
 
   /** Synchronous, local two-store operation; no independent half-commit. */
@@ -350,10 +392,10 @@ export class DataStore {
       if (!current()) return reject("stale");
       // No application callbacks between accepting target and removing source.
       target._items = nextTarget; target._itemsById = checkedTarget; ++target._revision;
-      target._undoStack = []; target._redoStack = [];
+      target._clearHistory();
       if (mode === "move") {
         this._items = nextSource; this._itemsById = sourceMap; ++this._revision;
-        this._undoStack = []; this._redoStack = [];
+        this._clearHistory();
       }
       result.accepted = true; result.ids = [...targetIds];
       for (const {store,revision,event} of phases) store.events._emitCollect("invalidate",{...event,type:"invalidate",silent:false},notificationErrors,()=>store._isCurrent(revision));
@@ -466,12 +508,14 @@ export class DataStore {
       this._transaction.events.push(queued);
       return;
     }
+    // Only a recorded batch or an internal replay can preserve the history chain.
+    if (!integration.preserveHistory) this._clearHistory();
     const publicEvent = { ...event };
     delete publicEvent.silent;
 
     const emit = (name, payload) => integration.notificationErrors
       ? this.events._emitCollect(name, payload, integration.notificationErrors, () => this._isCurrent(revision))
-      : this.events.emit(name, payload);
+      : name === "invalidate" ? this.events._invalidate(payload) : this.events.emit(name, payload);
     emit("invalidate", {
       ...publicEvent,
       type: "invalidate",
@@ -499,6 +543,11 @@ export class DataStore {
       throw new Error(`Cannot call ${operation}() on destroyed DataStore.`);
     }
   }
+}
+
+function historyLimit(value, name) {
+  if (!Number.isSafeInteger(value) || value < 0) throw new TypeError(name + " must be a nonnegative safe integer.");
+  return value;
 }
 
 function isValidItemId(id) {

@@ -60,7 +60,7 @@ export class RangeSelectionModel {
     const appliedRevision = ++this._revision;
     const applied = { ...event, ranges: this.get() };
     delete applied.cancel;
-    this.events.emit("invalidate", { ...applied, oldRanges: oldRanges.map(cloneRange),
+    this.events._invalidate({ ...applied, oldRanges: oldRanges.map(cloneRange),
       ranges: this.get(), silent: mutation.silent });
     if (this._destroyed || this._revision !== appliedRevision) return true;
     if (!mutation.silent) {

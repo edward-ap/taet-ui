@@ -58,4 +58,4 @@ type ShortcutOptions = {
 
 ## 0.6 keyboard policy
 
-Ignore defaultPrevented, isComposing and keyCode 229. Use semantic event.key, not physical code. Exact Meta wins; Ctrl/Cmd is portable fallback. Editor dispatch requires allowInTextInput/allowShortcutInTextInput. Scope is metadata, not a routing engine. No late event after manager teardown.
+Ignore defaultPrevented, isComposing and keyCode 229. Use semantic event.key, not physical code. Exact Meta wins; Ctrl/Cmd is portable fallback. For editor dispatch, bind() uses allowInTextInput. With bindCommands(), set allowShortcutInTextInput on the command. The compatibility alias allowInTextInput is read only if the canonical option is absent. Scope is metadata, not a routing engine. No late event after manager teardown.

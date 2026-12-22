@@ -30,13 +30,11 @@ export class SelectionModel {
     const mutation = normalizeMutationOptions(options);
     const current = options?.[selectionMutationGuard] ?? (() => true);
     const oldItems = this.get();
-    const uniqueNextItems = uniqueItems(items);
+    const nextItems = uniqueItems(items);
 
-    if (!this.multiple && uniqueNextItems.length > 1) {
+    if (!this.multiple && nextItems.length > 1) {
       throw new TypeError("SelectionModel in single mode accepts at most one item.");
     }
-
-    const nextItems = this.multiple ? uniqueNextItems : uniqueNextItems;
 
     if (sameItems(oldItems, nextItems)) {
       return false;
@@ -66,7 +64,7 @@ export class SelectionModel {
     const appliedRevision = ++this._revision;
     const changeEvent = { ...event, items: this.get(), newValue: this.get() };
     delete changeEvent.cancel;
-    this.events.emit("invalidate", { ...changeEvent, oldItems: [...oldItems], oldValue: [...oldItems],
+    this.events._invalidate({ ...changeEvent, oldItems: [...oldItems], oldValue: [...oldItems],
       items: this.get(), newValue: this.get(), silent: mutation.silent });
     if (this._destroyed || this._revision !== appliedRevision || !current()) return true;
 
@@ -107,9 +105,10 @@ export class SelectionModel {
 
 function uniqueItems(items) {
   const result = [];
-
+  const seen = new Set();
   for (const item of items) {
-    if (!result.includes(item)) {
+    if (!seen.has(item)) {
+      seen.add(item);
       result.push(item);
     }
   }

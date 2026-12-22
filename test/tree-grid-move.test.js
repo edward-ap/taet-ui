@@ -170,10 +170,21 @@ for(const mode of ['disabled','editing','opt-out','transaction','before-phase','
   assert.equal(result.accepted,false);assert.ok(['disabled','editing','node-reorder-disabled','busy','unsupported-store','unstable-ids'].includes(result.reason));g.destroy();
 });
 
-test('ordinary parse/batch retain fail-fast observer behavior',()=>{
-  for(const batch of [false,true]){const data=new DataStore();let late=0;data.events.on('invalidate',()=>{throw Error('ordinary')});data.events.on('invalidate',()=>late++);
-    assert.throws(()=>batch?data.batch(()=>data.parse([{id:1}])):data.parse([{id:1}]),/ordinary/);assert.equal(data.get(1).id,1);assert.equal(late,0);data.destroy()}
-});
+for (const phase of ['invalidate', 'change']) {
+  test('ordinary parse/batch observer failure during ' + phase, () => {
+    for (const batch of [false, true]) {
+      const data = new DataStore();
+      let late = 0;
+      data.events.on(phase, () => { throw Error('ordinary'); });
+      data.events.on(phase, () => late++);
+      const parse = () => data.parse([{ id: 1 }]);
+      assert.throws(() => batch ? data.batch(parse) : parse(), /ordinary/);
+      assert.equal(data.get(1).id, 1);
+      assert.equal(late, phase === 'invalidate' ? 1 : 0);
+      data.destroy();
+    }
+  });
+}
 
 for(const phase of ['beforeNodeMove','afterChange'])test(`explicit direct silent/system selection wins during ${phase}`,()=>{
   const g=owner();g.selection.set([g.data.get('A')]);g._activeId='A';

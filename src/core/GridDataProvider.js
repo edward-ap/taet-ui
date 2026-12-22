@@ -11,15 +11,17 @@ export class GridDataProvider {
   }
   async request(request, options = {}) {
     if (this.destroyed) throw new Error("GridDataProvider is destroyed.");
-    this._controller?.abort();
+    const previous = this._controller;
     const controller = new AbortController();
     this._controller = controller;
     const abort = () => controller.abort();
-    options.signal?.addEventListener("abort", abort, { once: true });
-    if (options.signal?.aborted) controller.abort();
-    this.loading = true;
-    this.events.emit("loading", { source:this, request });
     try {
+      previous?.abort();
+      controller.signal.throwIfAborted();
+      options.signal?.addEventListener("abort", abort, { once: true });
+      if (options.signal?.aborted) controller.abort();
+      this.loading = true;
+      this.events.emit("loading", { source:this, request });
       controller.signal.throwIfAborted();
       const result = await this._load(request, { ...options, signal:controller.signal });
       controller.signal.throwIfAborted();
@@ -28,10 +30,14 @@ export class GridDataProvider {
       }
       const response = { items:result.items, totalCount:Number(result.totalCount ?? result.items.length),
         page:result.page ?? request.page ?? 1, pageSize:result.pageSize ?? request.pageSize ?? null };
+      controller.signal.throwIfAborted();
       this.events.emit("load", { source:this, request, response });
       return response;
     } catch (error) {
-      if (error?.name !== "AbortError" && !controller.signal.aborted && !this.destroyed) this.events.emit("error", { source:this, request, error });
+      if (controller.signal.aborted && error?.name !== "AbortError") {
+        throw Object.assign(new DOMException("Request aborted", "AbortError"), { cause: error });
+      }
+      if (error?.name !== "AbortError" && !this.destroyed) this.events.emit("error", { source:this, request, error });
       throw error;
     } finally {
       options.signal?.removeEventListener("abort", abort);
@@ -43,10 +49,10 @@ export class GridDataProvider {
   }
   destroy() {
     if (this.destroyed) return;
+    this.destroyed = true;
     this._controller?.abort();
     this._controller = null;
     this.loading = false;
-    this.destroyed = true;
     this.events.destroy();
   }
 }

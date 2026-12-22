@@ -369,7 +369,7 @@ export class EditorControl extends BaseControl {
     if (this.destroyed) return false;
 
     if (beforeEvent.cancel) {
-      this._syncInput(oldValue);
+      this._syncInput(this._value);
       return false;
     }
 

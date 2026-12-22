@@ -971,9 +971,19 @@ export class Grid extends GridCore {
         : typeof this.view.projectedAll === "function"
           ? this.view.projectedAll()
           : this._visibleItems();
+    let rowIndices;
     const result = exporter.export({
       source:this, grid:this, columns, rows,
-      getValue:(item, column) => getCellValue(item, column, rows.indexOf(item)),
+      getValue: (item, column) => {
+        if (typeof column.value !== "function") return getCellValue(item, column);
+        if (!rowIndices) {
+          rowIndices = new Map();
+          rows.forEach((row, index) => {
+            if (!rowIndices.has(row)) rowIndices.set(row, index);
+          });
+        }
+        return getCellValue(item, column, rowIndices.get(item) ?? -1);
+      },
       options
     });
     this.events.emit("export", { source:this, exporter, result, options,
@@ -999,24 +1009,51 @@ export class Grid extends GridCore {
       throw new Error("Grid reloadRemote() requires dataProvider.");
     }
     const request = this.createRemoteRequest(overrides);
-    this._remoteController?.abort();
+    if (this._destroyingGrid) throw new DOMException("Grid closing", "AbortError");
+    const previous = this._remoteController;
     const controller = new AbortController();
     this._remoteController = controller;
     const abort = () => controller.abort();
-    options.signal?.addEventListener("abort", abort, { once: true });
-    if (options.signal?.aborted) controller.abort();
-    this.element?.classList.add("dui-grid--loading");
-    this.element?.setAttribute("aria-busy", "true");
-    if (this._loadingIndicator) this._loadingIndicator.hidden = false;
-    this.events.emit("remoteLoadStart", { source:this, request });
+    const data = this.data;
+    const current = () => !controller.signal.aborted && this._remoteController === controller &&
+      !this.destroyed && !this._destroyingGrid && this.data === data && !data.destroyed;
     try {
+      previous?.abort();
+      controller.signal.throwIfAborted();
+      options.signal?.addEventListener("abort", abort, { once: true });
+      if (options.signal?.aborted) controller.abort();
+      this.element?.classList.add("dui-grid--loading");
+      this.element?.setAttribute("aria-busy", "true");
+      if (this._loadingIndicator) this._loadingIndicator.hidden = false;
+      this.events.emit("remoteLoadStart", { source:this, request });
       controller.signal.throwIfAborted();
       const response = await this.dataProvider.request(request, { ...options, signal: controller.signal });
-      controller.signal.throwIfAborted();
-      this.remoteTotalCount = response.totalCount;
-      this.data.parse(response.items, { origin:"import" });
+      if (!current()) throw new DOMException("Remote load superseded", "AbortError");
+      const totalCount = response.totalCount;
+      // Native stores check the request after veto callbacks and publish the
+      // count with the accepted rows, before status and view observers run.
+      const native = data instanceof DataStore && data.parse === DataStore.prototype.parse;
+      const revision = native ? data._revision : null;
+      const accepted = native
+        ? data._parse(response.items, { origin: "import" }, () => { this.remoteTotalCount = totalCount; }, { current })
+        : data.parse(response.items, { origin: "import" });
+      const applied = () => current() && (!native || data._revision === revision + 1);
+      if (accepted === false || !applied()) {
+        throw new DOMException("Remote import rejected or superseded", "AbortError");
+      }
+      if (!native) this.remoteTotalCount = totalCount;
+      // Identical projections (including empty pages) skip view invalidation.
+      if (this._statusBar && this.statusBarOptions.visible && this._renderedTotalCount !== totalCount) {
+        this._renderStatusBar();
+        if (!applied()) throw new DOMException("Remote load superseded", "AbortError");
+      }
       this.events.emit("remoteLoad", { source:this, request, response });
       return response;
+    } catch (error) {
+      if (controller.signal.aborted && error?.name !== "AbortError") {
+        throw Object.assign(new DOMException("Remote load aborted", "AbortError"), { cause: error });
+      }
+      throw error;
     } finally {
       options.signal?.removeEventListener("abort", abort);
       if (this._remoteController === controller) {
@@ -2988,6 +3025,8 @@ export class Grid extends GridCore {
     this._statusTotal.textContent = options.showTotalCount
       ? `Total ${format(state.totalCount)}`
       : "";
+
+    this._renderedTotalCount = state.totalCount;
 
     const pagination = options.pagination;
     const pageState = state.pageState;

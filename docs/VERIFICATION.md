@@ -1,3 +1,74 @@
+# 0.6.0-rc.9 local reliability checks — 2026-12-22
+
+These checks covered the pre-commit tree based on `837d81070071f2827a497ba0460b5d647e7ebe99`.
+For the final release revision and asset hashes see the [GitHub prerelease](https://github.com/edward-ap/taet-ui/releases/tag/v0.6.0-rc.9).
+Windows, Node 22.14.0, npm 11.8.0, TypeScript 5.9.3 and Playwright 1.61.1.
+
+## What changed
+
+See [migration notes](../CHANGELOG.md), [Form rules](MUTATIONS.md),
+[bounded history](TYPES.md) and [remote imports](../spec/grid-remote-loading.md).
+The Grid candidate differs from rc.8 in three file hashes only
+(Grid.js, Grid.d.ts and GridDataProvider.js). The imported source manifest is
+unchanged. TreeGrid shares the model and Grid fixes.
+
+## Validation
+
+- Final `npm test` passed, including 603 syntax checks, API inventory,
+  package boundaries, all 48 candidate hashes, 1,382 Node tests and installed
+  consumers. Two earlier runs during parallel browser work reported fetch
+  failures in the loopback HTTP fixture. Both the standalone HTTP test and
+  the final complete npm test passed unchanged.
+- The ten original review reproductions passed. The repository now includes
+  28 focused Node cases and seven browser cases in the two reliability suites.
+  An additional local comparison against full history snapshots matched
+  row references, order, lookup and replay availability across 40,000
+  operations over 16 combinations of step and row limits.
+- `npm run test:all` with ten workers passed 1,475 of 1,480 Chromium
+  cases in one pass. Four cases in grid-editor-matrix.spec.js (lines 66 and
+  127, both tables) and grid-transfer.spec.js line 43 hit the 30s timeout.
+  All five passed with one worker at the original timeout. The aggregate
+  command exited nonzero. Root cause of the timing dependence is unconfirmed.
+  The first 360 cases were rerun against the final code and passed 360/360.
+  The empty-page status test added during the run passed on all three engines
+  in the compatibility suite.
+- `npm run test:compat` with reliability, foundation-regressions, ownership-reentry,
+  data-store-reentry, projection-callbacks and tree-grid-move passed 144/144
+  on Chromium, Firefox and WebKit. Windows WebKit used one worker.
+- `npm run test:types:browser` passed separately with installed TS/JS consumers,
+  including both command spellings exercised with real keys in Chromium.
+- `npm run test:bundle` rebuilt all profiles. Asset, provenance, exclusion and
+  77 documentation import checks passed. All 42 browser cases passed across
+  the three engines. `npm run release:check` passed in local mode.
+- `npm pack --json --ignore-scripts` produced the 502-file local archive.
+  Checked the packed source and manifest against the working tree and ran the
+  ten original review regressions from the extracted package.
+
+## Measurement and limits
+
+`npm run perf:run -- <output>` and `npm run perf:check -- <output>/results.json`
+passed structural checks in Chromium 149.0.7827.55. Grid and TreeGrid each
+completed 12 runs with 10,000 rows and 100 columns, zero cancelled edits and
+at most 390 and 325 body cells respectively. Post-GC samples every ten cycles
+through 50 mount/edit/destroy cycles per table showed 18 DOM nodes and zero
+native listeners. No timing baseline comparison was requested from the runner.
+
+Local review probes compared rc.8 with the changes on this host. Six-column
+CSV export of 20,000 records took 18.3 ms vs 375.86 ms with identical output.
+Selecting 50,000 IDs in Grid took 21.32 ms vs 375 ms in single samples.
+Fifty single-row batches on 100,000 rows retained no measurable additional heap
+after GC vs about 75.6 MiB previously. These observations are host-specific.
+Strict Form validation still rescans fields across callback boundaries to
+detect edits reverted inside a callback.
+
+`TAET_UI_LOCAL_FIXTURES=1` was set for the full browser, bundle and workload
+runs. On this machine a loopback HTTP filter added seven native listeners to
+an empty recipes page. The direct HTML fixture had none. The flag changes
+delivery of the specific HTML files described in [BUILD](BUILD.md).
+Network assertions and lifecycle budgets are unchanged. These checks do
+not certify the unmodified HTTP path on this host. The full Firefox/WebKit
+matrix and native WebView, IME hardware and screen-reader checks remain open.
+
 # Accessible field-caption audit - 2026-11-12 (UTC)
 
 Local follow-up to rc.7 (`53c5b177a5b68f1c1779afe97316480c65101840`).

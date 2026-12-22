@@ -2,6 +2,8 @@ import {test,expect} from '@playwright/test';
 test('font comparison loads local faces and keeps equal desktop metrics',async({page})=>{
  const errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));
  page.on('request',request=>{if(!new URL(request.url()).hostname.match(/^(127\.0\.0\.1|localhost)$/))external.push(request.url());});
+ if(process.env.TAET_UI_LOCAL_FIXTURES==='1')
+   await page.route('**/examples/labs/font-comparison.html',route=>route.fulfill({path:'examples/labs/font-comparison.html'}));
  await page.goto('/examples/labs/font-comparison.html');
  await expect(page.locator('body')).toHaveAttribute('data-ready','true');
  await expect(page.locator('.font-sample')).toHaveCount(3);

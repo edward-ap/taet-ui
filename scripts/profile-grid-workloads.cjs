@@ -10,6 +10,14 @@ const os = require('node:os');
 const out = process.argv[2] ?? 'test-results/grid-workloads';
 const modes = process.argv[3] ? process.argv[3].split(',') : ['plain', 'snapshots', 'complex', 'complex-batch'];
 fs.mkdirSync(out, { recursive: true });
+async function openFixture(page) {
+  // An injected script can retain native listeners even before a Grid exists.
+  if (process.env.TAET_UI_LOCAL_FIXTURES === '1') {
+    await page.route('**/browser-tests/recipes.html', route => route.fulfill({ path: 'browser-tests/recipes.html' }));
+  }
+  await page.goto('http://127.0.0.1:5173/browser-tests/recipes.html');
+}
+
 (async () => {
   const browser = await chromium.launch();
   const results = [], memory = [];
@@ -18,7 +26,7 @@ fs.mkdirSync(out, { recursive: true });
       for (const mode of modes) {
         const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
         const errors = []; page.on('pageerror', error => errors.push(error.message));
-        await page.goto('http://127.0.0.1:5173/browser-tests/recipes.html');
+        await openFixture(page);
         await page.evaluate(async ({ type, mode }) => {
           const complex = mode.startsWith('complex');
           const api = await import('/src/ui/grid-api.js');
@@ -110,7 +118,7 @@ fs.mkdirSync(out, { recursive: true });
     }
     for (const type of ['Grid', 'TreeGrid']) {
       const page = await browser.newPage();
-      await page.goto('http://127.0.0.1:5173/browser-tests/recipes.html');
+      await openFixture(page);
       const cdp = await page.context().newCDPSession(page);
       await page.evaluate(async type => {
         const api = await import('/src/ui/grid-api.js');

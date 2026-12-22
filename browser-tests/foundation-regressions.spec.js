@@ -9,10 +9,10 @@ test('mounted row and virtual columns forget removed fields, empty rows and name
   const form=new Form('#root').row(a).columns(Form.column(b));form.remove(a);b.destroy();
   const empty={values:form.value.get(),rows:form.element.children.length,fields:form.getFields().length};
   const replacement=new TextInput({name:'a',value:'new'});form.row(replacement);
-  form.value.set({a:'updated',b:'ignored'});form.validate();form.reset();const text=replacement.getFocusElement().value;
-  form.destroy();return {empty,text,destroyed:replacement.destroyed,dom:document.querySelector('#root').childElementCount};
+  form.value.set({a:'updated',b:'ignored'});form.validate();const edited=replacement.getFocusElement().value;form.reset();const text=replacement.getFocusElement().value;
+  form.destroy();return {empty,edited,text,destroyed:replacement.destroyed,dom:document.querySelector('#root').childElementCount};
  });
- expect(result).toEqual({empty:{values:{},rows:0,fields:0},text:'updated',destroyed:true,dom:0});
+ expect(result).toEqual({empty:{values:{},rows:0,fields:0},edited:'updated',text:'new',destroyed:true,dom:0});
 });
 
 test('failed mounted attach is atomic for duplicate names and prototype names work',async({page})=>{

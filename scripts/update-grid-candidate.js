@@ -18,7 +18,7 @@ for(const dir of ['src/ui','src/core'])for(const entry of await readdir(path.joi
 files.sort((a,b)=>a.path.localeCompare(b.path,'en'));
 const pkg=JSON.parse(await readFile(path.join(root,'package.json'),'utf8'));
 await writeFile(path.join(root,'provenance/grid-candidate.json'),JSON.stringify({schemaVersion:1,
- packageVersion:pkg.version,changeSet:'feedback-ci-boolean-input-focus-2026-11-02',
+ packageVersion:pkg.version,changeSet:'remote-import-lifecycle-and-linear-export-rc9',
  note:'User-approved Grid/TreeGrid contract evolution; imported provenance is preserved separately.',
  importManifestSha256:digest(importedBytes),files},null,2)+'\n');
 console.log(`Grid candidate manifest: ${files.length} files; ${files.filter(f=>f.importedSha256!==f.sha256).length} changed/new.`);

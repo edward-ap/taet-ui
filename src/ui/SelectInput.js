@@ -23,7 +23,7 @@ export class SelectInput extends TextField {
     this._customPopup = this._alwaysUsePopup || options.imageField != null || options.iconField != null ||
       options.searchable === true || options.search === true || options.filter === true;
     this._select = null;
-    this._optionKeysById = new Map();
+    this._optionsById = new Map();
     this._idsByOptionKey = new Map();
     this._emptyValue = emptyValue;
     this.textField = options.textField ?? "text";
@@ -68,8 +68,18 @@ export class SelectInput extends TextField {
     assertDataStore(this.data);
 
     this.disposables.add(
-      this.data.events.on("invalidate", () => {
+      this.data.events.on("invalidate", event => {
+        if (this.destroyed) return;
         if (this.clearValueOnMissingData) this._reconcileValueWithData();
+        if (this._select && event.operation === "update" && event.newId === undefined &&
+            typeof this.textField !== "function" && this.data.get(event.id) === event.newItem) {
+          const option = this._optionsById.get(event.id);
+          if (option) {
+            const text = this._getItemText(event.newItem);
+            if (option.textContent !== text) option.textContent = text;
+            return;
+          }
+        }
         this._renderOptions();
         this._renderDisplay();
         this._renderItems();
@@ -300,7 +310,7 @@ export class SelectInput extends TextField {
     popup?.remove();
 
     this._select = null;
-    this._optionKeysById.clear();
+    this._optionsById.clear();
     this._idsByOptionKey.clear();
     this._labelElement = null;
     this._group = null;
@@ -485,7 +495,7 @@ export class SelectInput extends TextField {
     if (this.destroyed) return false;
 
     if (beforeEvent.cancel) {
-      this._syncInput(oldValue);
+      this._syncInput(this._value);
       return false;
     }
 
@@ -528,8 +538,7 @@ export class SelectInput extends TextField {
 
   _syncInput(value) {
     if (this._select) {
-      const optionKey = this._optionKeysById.get(value);
-      this._select.value = optionKey ?? "";
+      this._select.value = this._optionsById.get(value)?.value ?? "";
       return;
     }
     this._renderDisplay();
@@ -594,7 +603,7 @@ export class SelectInput extends TextField {
       return;
     }
 
-    this._optionKeysById.clear();
+    this._optionsById.clear();
     this._idsByOptionKey.clear();
     this._select.replaceChildren();
 
@@ -617,7 +626,7 @@ export class SelectInput extends TextField {
 
     option.value = optionKey;
     option.textContent = text;
-    this._optionKeysById.set(id, optionKey);
+    this._optionsById.set(id, option);
     this._idsByOptionKey.set(optionKey, id);
 
     return option;

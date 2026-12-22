@@ -43,6 +43,24 @@ belong to another owner. Duplicate keys fail before state changes. Removing the
 last field removes its row. Recreate a control to reuse its name; never remount a
 destroyed control. Stop application work when a callback closes the owner.
 
+A Form exposes one flat value object across all nested Forms and Panels.
+Every field needs a unique name (or fallback id), even when added to a
+container later. For two addresses use keys such as homeCity and officeCity.
+A field called city in each section would otherwise overwrite its sibling.
+
+Constructor initialValue (or value) is applied once when each key first
+joins the Form. Mount and remount preserve subsequent edits. The reset
+baseline follows each field instance through nested Forms. A new field under
+a removed name starts with its own value. Use form.setCleanValue() after
+loading a complete model to accept it as the new baseline. A silent write
+alone leaves the baseline unchanged.
+
+form.value.clear() clears field values. form.clear() requests removal of each
+child and preserves the slots of vetoed children. A thrown field callback can
+leave earlier writes applied, but their changes never enter a later batch.
+If a beforeChange listener cancels a text or select edit after setting a new
+value silently, the editor displays that accepted value.
+
 [Runnable form](../examples/basic-form/index.html) and
 [browser regressions](../browser-tests/foundation-regressions.spec.js).
 

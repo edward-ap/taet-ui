@@ -1,6 +1,6 @@
 # Tæt UI: start here
 
-0.6.0-rc.8 is a dependency-free desktop/WebView preview.
+0.6.0-rc.9 is a dependency-free desktop/WebView preview.
 
 1. Read [LLM_GUIDE](LLM_GUIDE.md), then one [AI_MAP](AI_MAP.md) row.
 2. Read its exact public .d.ts and one recipe before guessing a method.
@@ -10,6 +10,9 @@
 Use live controls. Form owns composed rows/columns before mount; general Panel
 must be mounted before add/attach. One child has one owner. Form.remove and owned
 child.destroy forget fields/values/slots. Duplicate keys fail before ownership/mount.
+The value namespace spans nested Forms and Panels. Defaults apply once per key.
+Use form.setCleanValue() to accept loaded values as the reset baseline.
+Standalone DataStore writes clear history. Batch edits that must be undoable.
 Fields use .value; collections mutate through DataStore. Silent still synchronizes
 UI/models without semantic events. Options are not reactive property assignments.
 Destroy the owner; release borrowed application services separately. Register

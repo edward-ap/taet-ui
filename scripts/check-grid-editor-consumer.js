@@ -422,7 +422,15 @@ export async function checkGridEditorBrowserConsumer(consumer) {
     await page.evaluate(async () => {
       const recipe = await import('/output/remaining-components-browser.js');
       await recipe.checkRemainingComponents(document.querySelector('#root'));
+      window.disposeCommands = recipe.bindEditorCommands(document.querySelector('#root'));
     });
+    const commandInput = page.locator('#root input');
+    await commandInput.press('Control+Enter');
+    assert.equal(await commandInput.inputValue(), 'saved');
+    await commandInput.press('Control+Shift+Enter');
+    assert.equal(await commandInput.inputValue(), 'legacy');
+    await page.evaluate(() => window.disposeCommands());
+    console.log('Installed editor keyboard commands OK');
     await page.evaluate(async()=>{const {checkThemeDesigner}=await import('/output/theme-designer-consumer.js');checkThemeDesigner(document.querySelector('#root'));});
     console.log('Installed ThemeDesigner OK: packaged assets, isolated snapshots and teardown');
     console.log('Installed remaining components OK: typed Form removal, list, PropertyGrid, Dialog, theme and teardown');

@@ -41,7 +41,13 @@ export class DataView {
       });
     });
 
-    this._rebuild();
+    try {
+      this._rebuild();
+    } catch (error) {
+      // Subscription must be live during the first pass to observe reentry.
+      this.destroy();
+      throw error;
+    }
   }
 
   get destroyed() {
@@ -262,7 +268,7 @@ export class DataView {
   _emitProjection(event, mutation) {
     const version = this._projectionVersion;
     const current = () => !this._destroyed && version === this._projectionVersion;
-    this.events.emit("invalidate", {
+    this.events._invalidate({
       ...event,
       type: "invalidate",
       silent: mutation.silent

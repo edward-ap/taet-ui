@@ -2,7 +2,9 @@ import { DataStore, EventBus, DisposableBag, normalizeMutationOptions, isUserOri
   type ValueApi, type MutationOptions, type DataStoreChange } from 'taet-ui/core';
 
 interface Row { id: number; title: string; enabled: boolean }
-const store = new DataStore<Row>();
+const store = new DataStore<Row>({ historyLimit: 10, historyRowLimit: 500 });
+const cleared: boolean = store.clearHistory();
+if (cleared) throw Error('Unexpected initial history');
 function check(condition: unknown, message: string): asserts condition { if (!condition) throw new Error(message); }
 const bag = new DisposableBag(), changes: DataStoreChange<Row>[] = [];
 let invalidations = 0;

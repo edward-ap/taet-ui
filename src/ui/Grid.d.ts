@@ -57,6 +57,7 @@ export declare class Grid<T extends object = Record<string, unknown>, I extends 
   toggleDetail(rowId: I, options?: MutationMetadataOptions): boolean;
   exportData<R>(exporter: GridExporter<T, I, R>, options?: GridExportOptions): R;
   createRemoteRequest<O extends object = {}>(overrides?: O): Omit<GridRemoteRequest, keyof O> & O;
+  /** Rejects with AbortError on cancellation, supersession or a vetoed store import. */
   reloadRemote(overrides?: Partial<GridRemoteRequest>, options?: DataProviderOptions): Promise<DataProviderResponse<T>>;
   undo(options?: MutationMetadataOptions): boolean;
   redo(options?: MutationMetadataOptions): boolean;

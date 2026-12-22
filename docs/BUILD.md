@@ -40,3 +40,14 @@ It serves exact Buffer bytes/Content-Length and only binds loopback. The runner
 checks its own child PID in readiness responses and reports fixture stderr.
 The existing Python dev/docs server remains available. No app runtime server is
 required by either portable format. Source npm exports remain typed ESM.
+
+## Testing with a local HTTP filter
+
+Some desktop filters inject scripts into loopback HTML. For a diagnostic run
+set TAET_UI_LOCAL_FIXTURES=1 before test:bundle or test:all. Playwright then
+serves the bundle, global-bundle and font-comparison HTML fixtures directly
+from their checked-in files at the same URLs. Scripts, CSS and fonts still
+load via the test server. External requests still fail the autonomy checks.
+The Grid profiler (perf:run) also honors this flag for recipes.html, so an
+injected script cannot add its own native listeners to the teardown counts.
+The default run exercises the whole HTTP path. Record which transport was used.

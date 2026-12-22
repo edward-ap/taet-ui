@@ -138,14 +138,15 @@ Rules:
 - Field keys use `control.name`, falling back to `control.id`.
 - Buttons and labels are not form values.
 - `setValue()` ignores unknown keys.
-- `clear()` keeps the container contract inherited from `Panel`: it removes/destroys child controls.
+- `clear()` keeps the container contract inherited from `Panel`: it removes and destroys accepted children. Vetoed children retain their slots.
 - `clearValues()` clears field values.
 - `form.value.clear()` is the canonical value-API path for clearing field values.
 - `submit()` validates before emitting `submit`.
 - failed submit emits `validationFail` and may focus the first invalid field.
 - `disable()` / `enable()` cascade to child controls.
 - `setReadOnly()` cascades readonly state to value fields.
-- `initialValue` and `reset()` mark editor clean baselines so dirty-state does not lie.
+- Field names must be unique across the full flat value model, including nested Forms.
+- A constructor default is consumed once at field adoption. Reset restores each live field's baseline and marks it clean. See [mutation rules](../docs/MUTATIONS.md).
 - `isDirty()` aggregates child editor dirty-state.
 
 ## Events

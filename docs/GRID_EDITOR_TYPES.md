@@ -391,7 +391,9 @@ silent and must forward it to their own writes. Paste emits cellChange per accep
 cell, then clipboardPaste with changed: number. Fast toggles emit cellChange and
 editCommit on a changed value, without opening a mounted editing session.
 
-Paste and cut clearing batch accepted writes into one DataStore undo entry.
+Paste and cut clearing batch accepted writes into one DataStore undo step
+within the [history limits](TYPES.md). An accepted remote page import clears
+both stacks. A rejected page preserves them. Handle [remote cancellations](../spec/grid-remote-loading.md).
 Rejected cells do not prevent other cells from being applied. Each column reads
 the latest record, including earlier writes to that row. Closing/disabling the
 table or opening a mounted editor interrupts remaining work; returned temporary

@@ -1,3 +1,4 @@
+import { CommandRegistry, ShortcutManager } from 'taet-ui';
 import { Panel,Form,TextInput,Button,List,PropertyGrid } from 'taet-ui/components';
 import { ThemeApplicator } from 'taet-ui/foundation';
 import { Dialog } from 'taet-ui/components';
@@ -15,4 +16,16 @@ export async function checkRemainingComponents(host:HTMLElement) {
  const dialog=new Dialog({title:'Installed dialog',buttons:[{text:'OK',result:'ok'}]});
  const result=dialog.showModal();dialog.close('ok');await result;dialog.destroy();
  screen.destroy();if(host.childElementCount||!form.destroyed||!list.destroyed||!properties.destroyed)throw Error('Installed ownership');
+}
+
+export function bindEditorCommands(host: HTMLElement) {
+  const editor = new TextInput(host, { name: 'code' });
+  const commands = new CommandRegistry();
+  commands.register('save', { shortcut: 'Ctrl+Enter', allowShortcutInTextInput: true,
+    run: () => editor.value.set('saved') });
+  commands.register('legacy', { shortcut: 'Ctrl+Shift+Enter', allowInTextInput: true,
+    run: () => editor.value.set('legacy') });
+  const keys = new ShortcutManager({ commands, target: host });
+  keys.bindCommands();
+  return () => { keys.destroy(); commands.destroy(); editor.destroy(); };
 }

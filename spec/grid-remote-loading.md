@@ -19,6 +19,23 @@ Grid filter/search schema. See [typed models](../docs/DATA_MODEL_TYPES.md).
 
 `remoteLoadStart` and `remoteLoad` report the request and successful response. GridDataProvider also exposes loading, load and error events. Source row writes remain normal DataStore import mutations.
 
+If an aborted loader fails late with another error, AbortError.cause preserves
+that failure. An accepted total is reflected in a visible status bar even when
+the returned page has the same rows, including empty pages.
+
+A provider load reports a successful fetch. Grid remoteLoad additionally
+requires an accepted store import. A veto, superseding request or teardown
+rejects reloadRemote with AbortError. With the built-in store, the total is
+published with accepted rows before invalidation. A new request inside
+beforeChange invalidates the pending import. A veto keeps the old rows,
+total and history. An accepted page starts a fresh history.
+
+A custom store must implement synchronous parse and return false on rejection.
+It controls its own commit and callbacks. Grid can update its total only after
+that method returns. A throwing post-commit observer can reject the promise
+after a write has taken effect. Inspect the model before retrying. Exceptions
+from loading or remoteLoadStart also release the current busy state.
+
 Built-in `statusBar.pagination` and Grid.setPage apply **local** DataView paging. A remote batch UI explicitly calls `reloadRemote({ page, pageSize })`; it must not page the returned subset a second time. Remote sorting/filtering must be implemented by the loader/backend. Local summaries and selection refer to loaded records, not unloaded rows. Virtualization remains useful within each loaded batch but does not itself reduce source memory.
 
 See the executable Lazy Loading example in `docs/src/pages/LazyLoading.page.js`, `test/grid-remote-loading.test.js`, and `browser-tests/grid-docs.spec.js`. Large Data and Paging is a separate full local dataset example. Its async provider first yields for paint, then generates short chunks with event-loop yields; it starts only when that page is opened. Async alone does not make synchronous CPU work nonblocking.

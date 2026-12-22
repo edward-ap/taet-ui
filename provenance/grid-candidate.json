@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "packageVersion": "0.6.0-rc.8",
-  "changeSet": "accessible-editors-and-interaction-contracts-2026-11-12",
-  "note": "User-approved strict custom editor revisions and no-stale-save guards, independently reviewed. Five existing Grid runtime/type hashes are updated and the reviewed table snapshot helper is added; the other 42 candidate hashes and immutable imported provenance are preserved. PropertyGrid and Form changes are recorded by the complete source freeze. 2026-11-12: reviewed Node footer rendering with paint-currentness checks; only Grid.js hash updated for this follow-up.",
+  "packageVersion": "0.6.0-rc.9",
+  "changeSet": "remote-import-lifecycle-and-linear-export-rc9",
+  "note": "User-approved Grid/TreeGrid contract evolution; imported provenance is preserved separately.",
   "importManifestSha256": "9d32c9bcbbafcce32f04719b4b095b6c8b8bed1230ae7bc47aeff18bc3150d67",
   "files": [
     {
@@ -23,7 +23,7 @@
     {
       "path": "src/core/GridDataProvider.js",
       "importedSha256": "2e68dc16491c576c2814b0cebdb88e6d2cd686f84681ca484cb91dbea6ae298f",
-      "sha256": "2e68dc16491c576c2814b0cebdb88e6d2cd686f84681ca484cb91dbea6ae298f"
+      "sha256": "bfc6e3f6cc3d6b3cba1affc3a78714d264dce03c35f4559b7f439df8c9ff18d3"
     },
     {
       "path": "src/core/GridFilterModel.d.ts",
@@ -98,12 +98,12 @@
     {
       "path": "src/ui/Grid.d.ts",
       "importedSha256": "92a5812425cfaf1d9b37f025ba5f872762f46561ded821e35ca0060240b1d96c",
-      "sha256": "070b55a7969dd8dfd6724d96b307d445cbd1a530a75a4edf89388c464418e329"
+      "sha256": "ac869208ea1fcf5fb6d259599787eefdc0df380a46263870bc6a0c2b7db34be2"
     },
     {
       "path": "src/ui/Grid.js",
       "importedSha256": "8784367eb52a32ad3799286b1a7730c3373ad60544e1f22f90bd3efa5a7e497a",
-      "sha256": "8d80638a2e82a62a9c82c2b6f5eb309c7c292ca2a1fd72eb0eee89b0a3612486"
+      "sha256": "ed46788d3386fe80489031b035f35a2add68172954221281fb3db6415c003f54"
     },
     {
       "path": "src/ui/GridColumnReorderController.js",
@@ -154,6 +154,11 @@
       "path": "src/ui/GridEditors.js",
       "importedSha256": "40864c67ff0ea5dcbdde46faed0f940244e46b9e20cdfd8f72782af0f8923ff6",
       "sha256": "0318c667e743ed6060795939bc2bafa968191f0c3fb1f6a75dfcf805ce561259"
+    },
+    {
+      "path": "src/ui/gridEditorValidation.js",
+      "importedSha256": null,
+      "sha256": "9d0b06a8439668bb430733fa7a18f377942ba580090231aabe9f8c764879e052"
     },
     {
       "path": "src/ui/GridExporters.d.ts",
@@ -239,11 +244,6 @@
       "path": "src/ui/TreeGrid.js",
       "importedSha256": "4729994205f2fe3e2287f8931d41e813af328def5172fec05d5e8f60e31bdf11",
       "sha256": "6075ba609b4f68c2d2a30db635d31f7ef81d58bebb305865ff6b3b69b6197283"
-    },
-    {
-      "path": "src/ui/gridEditorValidation.js",
-      "importedSha256": null,
-      "sha256": "9d0b06a8439668bb430733fa7a18f377942ba580090231aabe9f8c764879e052"
     }
   ]
 }

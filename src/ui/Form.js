@@ -2,6 +2,9 @@ import { validationRevision } from "../core/validationRevision.js";
 import { Panel } from "./Panel.js";
 import { normalizeMutationOptions } from "../core/mutationOptions.js";
 
+// A field has one reset value even when several nested Forms expose it.
+const fieldBaselines = new WeakMap();
+
 export class Form extends Panel {
   constructor(containerOrOptions = {}, maybeOptions, maybeContext = {}) {
     const hasContainer =
@@ -28,7 +31,9 @@ export class Form extends Panel {
     });
     this._batchDepth = 0;
     this._batchedChanges = [];
-    this._initialValue = { ...(options.initialValue ?? options.value ?? {}) };
+    // Constructor defaults are consumed once. Reset values belong to field
+    // instances, so removal and reuse of a name cannot resurrect old data.
+    this._defaults = new Map(Object.entries(options.initialValue ?? options.value ?? {}));
 
     this.value = Object.freeze({
       get: () => this.getValue(),
@@ -77,14 +82,6 @@ export class Form extends Panel {
     this._renderPendingRows();
     if (this.destroyed || this._destroying) return this;
 
-    if (Object.keys(this._initialValue).length > 0) {
-      this.setValue(this._initialValue, {
-        silent: true,
-        origin: "import"
-      });
-      this._markFieldsClean(this._initialValue);
-    }
-
     return this;
   }
 
@@ -117,16 +114,8 @@ export class Form extends Panel {
 
     const normalizedColumns = columns.map(column => this._normalizeColumn(column));
 
-    if (!this._claimComposedControls(normalizedColumns.flatMap(column => column.controls))) return this;
-
-    const row = { columns: normalizedColumns, direction: "columns", host: null };
-    this._rows.push(row);
-
-    if (this.element) {
-      this._renderRow(row);
-    }
-
-    return this;
+    return this._composeRow({ columns: normalizedColumns, direction: "columns", host: null },
+      normalizedColumns.flatMap(column => column.controls));
   }
 
   static column(...controls) {
@@ -134,25 +123,16 @@ export class Form extends Panel {
   }
 
   _addControlRow(controls, direction) {
-    if (!this._claimComposedControls(controls)) return this;
-
-    const row = { controls, direction, host: null };
-    this._rows.push(row);
-
-    if (this.element) {
-      this._renderRow(row);
-    }
-
-    return this;
+    return this._composeRow({ controls, direction, host: null }, controls);
   }
 
-  _claimComposedControls(controls) {
+  _composeRow(row, controls) {
     const keys = new Map(Object.entries(this.controls));
     const seen = new Set();
     const composed = new Set(getLogicalChildren(this));
     for (const control of controls) {
       this._assertControl(control);
-      this._preflightControl(control);
+      this._preflightControl(control, false);
       if (seen.has(control) || composed.has(control)) throw new Error("A Form control may occupy only one composition slot.");
       seen.add(control);
       for (const key of [control.id, control.name]) {
@@ -161,12 +141,53 @@ export class Form extends Panel {
         keys.set(String(key), control);
       }
     }
+    this._preflightFields(controls);
+    // Claim the entire preflighted row before calling custom field accessors.
+    // Reentrant removals can now release a real slot. No per-child rescan.
     for (const control of controls) {
-      this.addControl(control);
+      this._claimChild(control);
       this._registerFormControl(control);
-      if (this.destroyed || this._destroying) return false;
     }
-    return true;
+    this._rows.push(row);
+    for (const control of controls) {
+      if (this.destroyed || this._destroying) return this;
+      if (!control.destroyed && control.parent === this) this._initializeFields(control);
+    }
+    if (this.element && !this.destroyed && !this._destroying && this._rows.includes(row) && !row.host) {
+      this._renderRow(row);
+    }
+    return this;
+  }
+
+  _checkFormFields(controls) {
+    const names = new Map();
+    const check = field => {
+      const key = String(field.name ?? field.id);
+      if (names.has(key) && names.get(key) !== field) throw new Error("Duplicate Form field key: " + key + ".");
+      names.set(key, field);
+    };
+    for (const field of this.getFields()) check(field);
+    for (const control of controls) for (const field of fieldsIn(control)) check(field);
+  }
+
+  _adoptFormFields(control) {
+    for (const field of fieldsIn(control)) {
+      if (this.destroyed || this._destroying || control.destroyed) return;
+      if (field.destroyed || field._destroying) continue;
+      const key = String(field.name ?? field.id);
+      const initial = this._defaults.has(key);
+      if (!initial && fieldBaselines.has(field)) continue;
+      if (initial) {
+        const value = this._defaults.get(key);
+        this._defaults.delete(key);
+        field.value.set(value, { silent: true, origin: "import" });
+        if (this.destroyed || field.destroyed) continue;
+      }
+      const value = field.value.get();
+      if (this.destroyed || field.destroyed) continue;
+      fieldBaselines.set(field, value);
+      if (initial) field.setCleanValue?.(value);
+    }
   }
 
   _forgetControl(control) {
@@ -387,7 +408,9 @@ export class Form extends Panel {
     for (const control of this.getFields()) {
       if (this.destroyed || this._destroying) break;
       if (control.destroyed || control._destroying) continue;
-      Object.defineProperty(values, control.name ?? control.id, {
+      const key = control.name ?? control.id;
+      if (Object.hasOwn(values, key)) throw new Error("Duplicate Form field key: " + key + ".");
+      Object.defineProperty(values, key, {
         value: control.value.get(), enumerable: true, writable: true, configurable: true
       });
     }
@@ -428,8 +451,8 @@ export class Form extends Panel {
 
     const changes = this._runValueBatch(() => {
       for (const control of this.getFields()) {
-      if (this.destroyed || this._destroying) break;
-      if (control.destroyed || control._destroying) continue;
+        if (this.destroyed || this._destroying) break;
+        if (control.destroyed || control._destroying) continue;
         const key = control.name ?? control.id;
 
         if (!Object.prototype.hasOwnProperty.call(values, key)) {
@@ -477,17 +500,8 @@ export class Form extends Panel {
       }
     }
 
-    for (const row of this._rows) {
-      row.host?.remove?.();
-
-      for (const column of row.columns ?? []) {
-        column.host = null;
-      }
-
-      row.host = null;
-    }
-
-    this._rows = [];
+    // Accepted removals already release their slots in _forgetControl.
+    // Keep rows containing vetoed or newly added children connected.
     return this;
   }
 
@@ -525,7 +539,6 @@ export class Form extends Panel {
     this.clearValidation({
       silent: true
     });
-    this._markFieldsClean(this._initialValue);
     if (this.destroyed || this._destroying) return false;
 
     const newValue = this.getValue();
@@ -558,10 +571,13 @@ export class Form extends Panel {
 
     const mutation = normalizeMutationOptions(options);
     const oldValue = this.getValue();
+    const fields = this.getFields();
+    const initial = Object.fromEntries(fields.filter(field => fieldBaselines.has(field))
+      .map(field => [field.name ?? field.id, fieldBaselines.get(field)]));
     const beforeEvent = {
       source: this,
       oldValue,
-      newValue: { ...this._initialValue },
+      newValue: { ...initial },
       origin: mutation.origin,
       userAction: mutation.userAction,
       cancel: false
@@ -575,12 +591,18 @@ export class Form extends Panel {
       return false;
     }
 
-    const changed = this.setValue(this._initialValue, {
-      ...mutation,
-      silent: true
-    });
+    // A beforeReset callback can replace a field under the same name.
+    for (const field of fields) {
+      if (this.destroyed || this._destroying) return false;
+      if (field.destroyed || field._destroying || !fieldBaselines.has(field)) continue;
+      const baseline = fieldBaselines.get(field);
+      field.value.set(baseline, { ...mutation, silent: true });
+      if (!this.destroyed && !this._destroying && !field.destroyed && !field._destroying) {
+        field.setCleanValue?.(baseline);
+      }
+    }
 
-    if (!changed) {
+    if (this.destroyed || this._destroying) {
       return false;
     }
 
@@ -622,8 +644,8 @@ export class Form extends Panel {
     this._assertMutable("setCleanValue");
 
     const oldValue = this.isDirty();
-    this._initialValue = { ...value };
-    this._markFieldsClean(this._initialValue);
+    this._defaults = new Map(Object.entries(value));
+    this._markFieldsClean(value);
     const newValue = this.isDirty();
 
     if (!options.silent && oldValue !== newValue) {
@@ -833,6 +855,7 @@ export class Form extends Panel {
   destroy() {
     super.destroy();
     this._fieldSubscriptions.clear();
+    this._defaults.clear();
     this._batchedChanges = [];
   }
 
@@ -858,30 +881,6 @@ export class Form extends Panel {
     }
 
     this._fieldSubscriptions.set(control, subscription);
-
-    const key = control.name ?? control.id;
-
-    if (Object.prototype.hasOwnProperty.call(this._initialValue, key)) {
-      this._applyInitialValueToControl(control);
-    }
-  }
-
-  _applyInitialValueToControl(control) {
-    if (!isValueControl(control)) {
-      return;
-    }
-
-    const key = control.name ?? control.id;
-
-    if (!Object.prototype.hasOwnProperty.call(this._initialValue, key)) {
-      return;
-    }
-
-    control.value.set(this._initialValue[key], {
-      silent: true,
-      origin: "import"
-    });
-    if (!this.destroyed && !this._destroying && !control.destroyed && !control._destroying) control.setCleanValue?.(control.value.get());
   }
 
   _unregisterFormControl(control) {
@@ -948,21 +947,14 @@ export class Form extends Panel {
   }
 
   _runValueBatch(callback) {
-    this._batchDepth += 1;
-
+    const outer = this._batchDepth++ === 0;
     try {
       callback();
+      return outer ? this._batchedChanges : [];
     } finally {
-      this._batchDepth -= 1;
+      --this._batchDepth;
+      if (outer) this._batchedChanges = [];
     }
-
-    if (this._batchDepth > 0) {
-      return [];
-    }
-
-    const changes = this._batchedChanges;
-    this._batchedChanges = [];
-    return changes;
   }
 
   _emitFormChange(oldValue, newValue, changes, mutation) {
@@ -988,11 +980,10 @@ export class Form extends Panel {
       if (control.destroyed || control._destroying) continue;
       const key = control.name ?? control.id;
 
-      if (Object.prototype.hasOwnProperty.call(values, key)) {
-        control.setCleanValue?.(values[key]);
-      } else {
-        control.setCleanValue?.();
-      }
+      const value = Object.hasOwn(values, key) ? values[key] : control.value.get();
+      this._defaults.delete(String(key));
+      fieldBaselines.set(control, value);
+      control.setCleanValue?.(value);
     }
   }
 }
@@ -1187,6 +1178,13 @@ function isValueControl(control) {
     typeof control.value.set === "function" &&
     typeof control.value.clear === "function"
   );
+}
+
+function fieldsIn(control) {
+  if (isValueControl(control)) return [control];
+  const fields = [];
+  if (Array.isArray(control?.items)) collectValueFields(control, fields, new Set());
+  return fields;
 }
 
 function collectValueFields(container, fields, seen) {

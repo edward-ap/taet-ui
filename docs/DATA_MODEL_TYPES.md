@@ -11,6 +11,12 @@ classification; RangeSelectionModel and GridDataProvider remain experimental.
 These imports do not require a DOM at runtime. As for the rest of the typed core
 entry, include TypeScript's DOM library for the declared browser platform types.
 
+If initial projection fails, the view releases its store subscription before
+propagating the error. A later observer failure cannot prevent other live views
+from receiving the invalidation. A failing projection may need an explicit
+refresh after the application fixes its predicate. Tree traversal is iterative.
+Keep the root parent marker distinct from every item ID.
+
 ## Flat projections and paging
 
 ```ts
@@ -256,9 +262,9 @@ ranges and incorrect loader/query schemas.
 `test:types:browser` additionally supplies compiled model factories to actual
 Grid/TreeGrid instances. It checks rendering after silent model writes,
 selection reconciliation, ranges, remote loading and external model ownership.
-The existing editor integration runs alongside it. The JavaScript bootstrap
-still creates the controls: full Grid/TreeGrid and BaseControl declarations,
-other grid models and the wider UI typing stage remain pending.
+The existing editor integration runs alongside it. Installed consumers also check the shipped BaseControl, Grid, TreeGrid
+and grid model declarations. Grid and TreeGrid remain experimental.
+See [typed contracts](TYPES.md) for history limits and mutation semantics.
 
 ## Experimental local store transfer
 

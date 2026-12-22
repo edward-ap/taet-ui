@@ -101,6 +101,7 @@ export class Panel extends BaseControl {
       }
       throw error;
     }
+    if (this.destroyed || this._destroying || control.destroyed || control.parent !== this) return null;
     this.events.emit("childAdd", this._createChildEvent("childAdd", control, options));
     return this.destroyed || this._destroying || control.destroyed || control.parent !== this ? null : control;
   }
@@ -112,18 +113,24 @@ export class Panel extends BaseControl {
     this._preflightControl(control);
 
     if (!this.items.includes(control)) {
-      this.items.push(control);
-      ++this._childrenRevision;
+      this._claimChild(control);
+      this._initializeFields(control);
     }
+    return control;
+  }
 
+  _claimChild(control) {
+    this.items.push(control);
+    ++this._childrenRevision;
     control._setParent?.(this);
     this._registerControlKey(control.id, control);
+    if (control.name) this._registerControlKey(control.name, control);
+  }
 
-    if (control.name) {
-      this._registerControlKey(control.name, control);
+  _initializeFields(control) {
+    for (let owner = this; owner && !control.destroyed; owner = owner.parent) {
+      owner._adoptFormFields?.(control);
     }
-
-    return control;
   }
 
   getItem(name) {
@@ -264,12 +271,20 @@ export class Panel extends BaseControl {
     if (firstError) throw firstError;
   }
 
-  _preflightControl(control) {
+  _preflightControl(control, checkFields = true) {
     if (control.destroyed || control._destroying) throw new Error("Cannot attach destroyed control " + control.id + ".");
     if (control === this || this.isChildOf(control)) throw new Error("A control cannot own itself or an ancestor.");
     if (control.parent && control.parent !== this) throw new Error("Control " + control.id + " already belongs to another parent.");
     for (const key of [control.id, control.name]) {
       if (key && this.controls[key] && this.controls[key] !== control) throw new Error("Duplicate child control key: " + key + ".");
+    }
+    if (checkFields && control.parent !== this) this._preflightFields([control]);
+  }
+
+  // A plain Panel can also extend the flat value namespace of an enclosing Form.
+  _preflightFields(controls) {
+    for (let owner = this; owner; owner = owner.parent) {
+      owner._checkFormFields?.(controls);
     }
   }
 

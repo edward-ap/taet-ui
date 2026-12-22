@@ -194,8 +194,13 @@ nested operations, after which an explicit error propagates.
 
 Already accepted writes retain their success result, while a newer write during
 invalidate/change prevents later phases of the older notification. Same-phase
-EventBus snapshots retain their existing listener behavior. Listener exceptions
-propagate without undoing an accepted write outside a batch.
+model invalidation continues past throwing listeners until teardown, then
+propagates one error or an AggregateError. Ordinary EventBus delivery still
+stops at the first exception. Observer errors leave accepted writes in place.
+
+An accepted standalone mutation or a committed batch with history disabled
+clears both stacks. The default limits are 100 steps and 1,000,000 retained row
+references. See [history limits and clearing](../docs/TYPES.md).
 
 Nested batches share the outer synchronous transaction. An outer callback error
 restores its captured rows and ID map without re-running getId; destruction is

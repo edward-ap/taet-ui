@@ -1,5 +1,15 @@
 # Tæt UI changes
 
+## 0.6.0-rc.9 - reliability and internal cleanup, 2026-12-22
+
+- Form checks its flat field namespace across nested containers. Rename duplicate fields before upgrading. Constructor defaults apply once. Reset follows the field instance and its Form clean baseline, including replacements. A vetoed removal keeps the field visible.
+- Text and select editors resync to the current model after a veto. A failed Form write no longer leaks changes into a later event.
+- DataStore limits undo and redo to 100 steps and 1,000,000 row references by default. An accepted standalone write, including a silent parse, clears both stacks. Wrap related edits in one synchronous batch to keep an undo step.
+- Failed initial projections unsubscribe. Model invalidation reaches surviving observers before propagating errors. Deep tree projections use an explicit stack.
+- Experimental Grid rejects a cancelled, superseded or vetoed remote import with AbortError. Handle the rejection when requesting a new page.
+- Export avoids per-cell row scans. Bulk selection preserves first occurrences. A stable native option can update its label in place.
+- Command definitions accept both spellings of the text editor shortcut opt-in. Prefer allowShortcutInTextInput for commands and allowInTextInput for direct bindings.
+
 ## 0.6.0-rc.8 - accessible editors and interaction contracts, 2026-11-12
 
 - Associate editor captions with their actual input/focus target, separate validation descriptions from names, and give selector popups unique identities. Add independent ariaLabel/ariaLabelledBy options and setters for captionless editors.

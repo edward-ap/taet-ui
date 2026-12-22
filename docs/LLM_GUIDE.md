@@ -18,7 +18,10 @@ Read [MUTATIONS](MUTATIONS.md) for edits to a live screen.
 
 ShortcutManager uses semantic event.key, not physical code. Ctrl/Cmd is portable;
 exact Meta wins. Prevented/composing events are ignored. Editor dispatch requires
-allowInTextInput or command allowShortcutInTextInput, even for modified keys.
+an explicit opt-in even for modified keys. Use allowInTextInput on bind(), or
+allowShortcutInTextInput on a command with bindCommands(). The command also
+accepts allowInTextInput as a fallback. An explicit canonical false wins.
+See the [scoped Save recipe](../examples/ai-recipes/04-toolbar-commands.js).
 Scope is metadata; target/context/when provide routing.
 
 Silent is supported only where declared. Before events can veto. After a callback

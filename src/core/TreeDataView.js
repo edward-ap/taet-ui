@@ -43,13 +43,19 @@ export class TreeDataView {
       });
     });
 
-    if (options.expandAll === true) {
-      this.expandAll({
-        silent: true,
-        origin: "system"
-      });
-    } else {
-      this._rebuild();
+    try {
+      if (options.expandAll === true) {
+        this.expandAll({
+          silent: true,
+          origin: "system"
+        });
+      } else {
+        this._rebuild();
+      }
+    } catch (error) {
+      // Subscription must be live during the first pass to observe reentry.
+      this.destroy();
+      throw error;
     }
   }
 
@@ -247,7 +253,7 @@ export class TreeDataView {
     Object.defineProperties(event, snapshotProperties);
     const invalidation = copyEvent(event);
     invalidation.type = "invalidate"; invalidation.silent = mutation.silent;
-    this.events.emit("invalidate", invalidation);
+    this.events._invalidate(invalidation);
     if (!mutation.silent && !this._destroyed && this._entries === entries) {
       this.events.emit("change", event);
       if (!this._destroyed && this._entries === entries) this.events.emit("afterChange", copyEvent(event));
@@ -356,47 +362,53 @@ export class TreeDataView {
         });
       }
 
+      // The root marker and a row ID must never address the same child list.
+      if (this._locations.has(this.rootParentId)) throw new Error("Tree item ID conflicts with root marker.");
+      const roots = childrenByParent.get(toParentKey(this.rootParentId)) ?? [];
       const includedIds = filter ? new Set() : null;
-      if (includedIds) {
-        const include = item => {
-          const id = data.idOf(item);
-          const children = childrenByParent.get(toParentKey(id)) ?? [];
-          const childMatches = children.map(include).some(Boolean);
-          const matches = filter.call(this, item) || childMatches;
-          check();
-          if (matches) includedIds.add(id);
-          return matches;
-        };
-        for (const item of childrenByParent.get(toParentKey(this.rootParentId)) ?? []) include(item);
+      if (filter) {
+        // Iterative postorder preserves callback order and ancestor inclusion.
+        const stack = [{ items: roots, index: 0 }];
+        while (stack.length) {
+          const frame = stack.at(-1);
+          if (frame.index < frame.items.length) {
+            const item = frame.items[frame.index++];
+            const id = data.idOf(item);
+            const items = childrenByParent.get(toParentKey(id)) ?? [];
+            stack.push({ item, id, items, index: 0 });
+          } else {
+            stack.pop();
+            if (!stack.length) break;
+            const matches = filter.call(this, frame.item);
+            check();
+            if (matches || frame.childMatches) {
+              includedIds.add(frame.id);
+              stack.at(-1).childMatches = true;
+            }
+          }
+        }
       }
 
       const entries = [];
-
-      const visit = (parentId, level) => {
-        const children = childrenByParent.get(toParentKey(parentId)) ?? [];
-
-        for (const item of children) {
-          const id = data.idOf(item);
-          if (includedIds && !includedIds.has(id)) continue;
-          const hasChildren = (childrenByParent.get(toParentKey(id)) ?? []).length > 0;
-          const expanded = includedIds ? true : this._expandedIds.has(id);
-
-          entries.push({
-            item,
-            id,
-            parentId: getParentId(item, this.parentField, this.rootParentId),
-            level,
-            hasChildren,
-            expanded
-          });
-
-          if (hasChildren && expanded) {
-            visit(id, level + 1);
-          }
+      const stack = [{ items: roots, index: 0 }];
+      while (stack.length) {
+        const frame = stack.at(-1);
+        if (frame.index === frame.items.length) {
+          stack.pop();
+          continue;
         }
-      };
-
-      visit(this.rootParentId, 0);
+        const item = frame.items[frame.index++];
+        const id = data.idOf(item);
+        if (includedIds && !includedIds.has(id)) continue;
+        const children = childrenByParent.get(toParentKey(id));
+        const hasChildren = !!children?.length;
+        const expanded = !!includedIds || this._expandedIds.has(id);
+        entries.push({
+          item, id, parentId: getParentId(item, this.parentField, this.rootParentId),
+          level: stack.length - 1, hasChildren, expanded
+        });
+        if (hasChildren && expanded) stack.push({ items: children, index: 0 });
+      }
       check();
       this._entries = entries;
       this._entriesById = new Map(entries.map(entry => [entry.id, entry]));

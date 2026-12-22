@@ -264,10 +264,8 @@ function getCommandShortcutOptions(command) {
   return {
     scope: command.shortcutScope ?? command.scope,
     when: command.shortcutWhen ?? command.when,
-    allowInTextInput:
-      command.allowShortcutInTextInput === true ||
-      command.shortcutAllowInTextInput === true ||
-      command.shortcutOptions?.allowInTextInput === true
+    allowInTextInput: (command.allowShortcutInTextInput ?? command.allowInTextInput ??
+      command.shortcutAllowInTextInput ?? command.shortcutOptions?.allowInTextInput) === true
   };
 }
 

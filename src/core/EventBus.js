@@ -91,6 +91,14 @@ export class EventBus {
     return event;
   }
 
+  // A failing observer must not starve other views of a committed change.
+  _invalidate(event) {
+    const errors = [];
+    this._emitCollect("invalidate", event, errors);
+    if (errors.length === 1) throw errors[0];
+    if (errors.length) throw new AggregateError(errors, "Invalidation observers failed.");
+  }
+
   // Internal committed-transfer delivery. Ordinary emit remains fail-fast.
   _emitCollect(eventName, event, notificationErrors, current = () => true) {
     if (this._destroyed) return event;

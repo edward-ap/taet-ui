@@ -3,6 +3,10 @@ import type { ChangeOrigin, ItemId, MutationOptions } from './contracts.js';
 
 export type DefaultItemId<TItem> = TItem extends { id: infer TId extends ItemId } ? TId : ItemId;
 export interface DataStoreOptions<TItem extends object, TId extends ItemId> {
+  /** Maximum retained batch steps. Default 100. Zero disables history. */
+  historyLimit?: number;
+  /** Total retained row references across both directions. Default 1,000,000. */
+  historyRowLimit?: number;
   idField?: Extract<keyof TItem, string>;
   getId?: ((item: TItem, index: number) => TId) | null;
 }
@@ -68,6 +72,8 @@ export declare class DataStore<TItem extends object = Record<string, unknown>, T
   batch<TResult>(callback: (store: this) => TResult, options?: DataStoreBatchOptions): TResult;
   /** Atomic local store-pair write; same-store/transactions reject, successful move clears both histories. */
   transferTo<U extends object, J extends ItemId>(target: DataStore<U, J>, ids: readonly TId[], ...options: DataStoreTransferArguments<TItem, NoInfer<U>>): DataStoreTransferResult<J, TId>;
+  /** Clear both stacks. False if empty or called in an active batch. */
+  clearHistory(): boolean;
   canUndo(): boolean;
   canRedo(): boolean;
   /** Returns false during an active batch or if a nested write invalidates this replay. */

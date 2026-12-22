@@ -67,13 +67,32 @@ record references. Neither is a deep clone. `update` takes `Partial<TItem>` and
 can change identity; its event then includes `newId`. Missing lookups return
 `undefined`, and mutation methods return a boolean. `batch` returns the callback
 result and runs synchronously; returned promises are not awaited. Undo/redo
-history belongs to accepted batches, not every individual write.
+history belongs to accepted batches.
+
+A standalone accepted write (including silent imports) or a committed
+`batch(fn, { history: false })` clears both stacks. A recorded batch clears
+redo. Vetoes, operations returning false and rolled-back batches leave history
+intact. `clearHistory()` returns true when it discards entries, and false
+during a batch or with empty stacks. It emits no data events.
+
+`historyLimit` defaults to 100 steps and `historyRowLimit` to 1,000,000 row
+references across undo and redo. Supply nonnegative safe integers. Zero for
+either disables history. Each entry stores both sides of one changed span,
+excluding identical prefixes and suffixes. Distant edits can therefore retain
+intervening rows. The oldest steps expire first. An edit larger than the
+entire budget commits and clears the chain. These limits cover retained
+history, excluding transient rollback buffers and application-held snapshots.
+Treat row objects as immutable. Event arrays are independent of replay arrays.
+
 Destruction during beforeChange aborts that pending write; destruction during
 invalidate/change stops later event phases. A batch callback may destroy its
 store: completion preserves its return value without emitting a batch event.
 If that callback throws, the error propagates and disposed records stay cleared;
-rollback never resurrects a destroyed store. Same-phase EventBus snapshots still
-run their captured listeners.
+rollback never resurrects a destroyed store. Ordinary EventBus snapshots still
+run their captured listeners until a handler throws. Model invalidation stops
+on teardown and otherwise tries all captured listeners, then rethrows a single
+error or an AggregateError for multiple failures. This protects other views
+of a committed write. Errors still prevent later semantic phases.
 
 Pending writes also capture the store revision. If `beforeChange` or identity
 evaluation performs another accepted store write (including a silent write), the
@@ -87,7 +106,7 @@ the enclosing outermost batch rolls back.
 
 After a committed write, a newer mutation during `invalidate`/`change` stops the
 older operation's later event phases. The committed operation still returns
-`true`. EventBus listeners already captured for the same phase still run.
+`true`. The same-phase delivery rules above still apply.
 Rollback restores the captured row array and identity map without invoking
 `getId` again. Nested batches share the outer transaction, not independent
 savepoints. `undo`/`redo` return `false` during an active batch; replay history only

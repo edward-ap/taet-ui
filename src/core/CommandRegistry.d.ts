@@ -9,7 +9,11 @@ export interface CommandDefinition {
   enabled?: boolean | ((context: CommandContext) => boolean);
   visible?: boolean | ((context: CommandContext) => boolean);
   checked?: boolean | ((context: CommandContext) => boolean);
-  scope?: string; allowInTextInput?: boolean; when?: (context: CommandContext) => boolean;
+  scope?: string; when?: (context: CommandContext) => boolean;
+  /** Allow this command's shortcut in an editor when using bindCommands(). */
+  allowShortcutInTextInput?: boolean;
+  /** Compatibility spelling. An explicit allowShortcutInTextInput takes precedence. */
+  allowInTextInput?: boolean;
   run(context: CommandContext, options: CommandRunOptions): unknown | Promise<unknown>;
 }
 export interface RegisteredCommand extends CommandDefinition { id: string }
