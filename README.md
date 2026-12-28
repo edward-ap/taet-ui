@@ -4,8 +4,8 @@ Compact desktop UI controls for embedded WebViews. Build screens with live
 JavaScript objects, explicit ownership, events, commands and data models.
 No JSX, virtual DOM, runtime npm dependencies or CDN.
 
-**0.6.0-rc.9 is a pre-1.0 release candidate; previously published artifacts remain unchanged.** Grid/TreeGrid and Advanced remain experimental.
-Upgrading from rc.8? Check [Form keys and reset](docs/MUTATIONS.md), [undo boundaries](docs/TYPES.md) and [remote page cancellation](spec/grid-remote-loading.md) before switching.
+**0.6.0-rc.10 is a pre-1.0 release candidate; previously published artifacts remain unchanged.** Grid/TreeGrid and Advanced remain experimental.
+rc.10 fixes stored-value synchronization on opening calendars, time pickers and choice popups. Upgrading from rc.8 or earlier? Check [Form keys and reset](docs/MUTATIONS.md), [undo boundaries](docs/TYPES.md) and [remote page cancellation](spec/grid-remote-loading.md) before switching.
 
 Independent custom field/cell editors now require `getValidationRevision()` for strict owner validation. See the [rc.7 migration notes](CHANGELOG.md) and [editing contract](docs/EDITOR_EDITING_CONTRACT.md).
 Source packages and standalone WebView ZIPs are separate delivery choices.
@@ -140,8 +140,8 @@ the maintainer exercised the native Rust echo. See the example notes for the
 difference between that smoke check and full native acceptance.
 
 For TypeScript or resolver-based apps, `npm pack --pack-destination ..` creates
-the local `taet-ui-0.6.0-rc.9.tgz`. Install that file in your app with
-`npm install ../taet-ui-0.6.0-rc.9.tgz`. Bare package names need a resolver or
+the local `taet-ui-0.6.0-rc.10.tgz`. Install that file in your app with
+`npm install ../taet-ui-0.6.0-rc.10.tgz`. Bare package names need a resolver or
 browser import map; installing a tarball does not create native browser URLs.
 
 | Import | Scope |

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "packageVersion": "0.6.0-rc.9",
+  "packageVersion": "0.6.0-rc.10",
   "changeSet": "remote-import-lifecycle-and-linear-export-rc9",
   "note": "User-approved Grid/TreeGrid contract evolution; imported provenance is preserved separately.",
   "importManifestSha256": "9d32c9bcbbafcce32f04719b4b095b6c8b8bed1230ae7bc47aeff18bc3150d67",

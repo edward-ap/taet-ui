@@ -378,6 +378,23 @@ class DateTimeInputBase extends EditorControl {
     return true;
   }
 
+  _revealTimeSelection() {
+    // Only scroll the wheels, not the document or overlay ancestors. The
+    // picker must be visible so its selected rows have real layout bounds.
+    for (const wheel of [this._hourWheel, this._minuteWheel]) {
+      if (!wheel) continue;
+      const selected = wheel.querySelector(".dui-active");
+      if (!selected) {
+        wheel.scrollTop = 0;
+        continue;
+      }
+      const row = selected.getBoundingClientRect();
+      const bounds = wheel.getBoundingClientRect();
+      wheel.scrollTop += row.top - bounds.top - wheel.clientTop -
+        (wheel.clientHeight - row.height) / 2;
+    }
+  }
+
   _restorePickerFocus() {
     if (this.destroyed || this._destroyingPicker || this.disabled || this.isReadOnly() || !this._input?.isConnected || !this._picker?.hidden) return;
     const active = document.activeElement;
@@ -543,6 +560,9 @@ export class DateInput extends DateTimeInputBase {
       return;
     }
 
+    if (this._picker.hidden) {
+      this._viewDate = parseDateValue(this._value)?.date ?? new Date();
+    }
     this._renderPicker();
     if (this._showPickerOverlay()) this._input?.focus();
   }
@@ -844,12 +864,16 @@ export class TimeInput extends DateTimeInputBase {
       return;
     }
 
-    if (this._picker.hidden) {
+    const opening = this._picker.hidden;
+    if (opening) {
       this._pendingValue = this._value || "00:00";
     }
 
     this._renderPicker();
-    if (this._showPickerOverlay()) this._input?.focus();
+    if (this._showPickerOverlay()) {
+      if (opening) this._revealTimeSelection();
+      this._input?.focus();
+    }
   }
 
   _hidePicker() {
@@ -894,9 +918,11 @@ export class TimeInput extends DateTimeInputBase {
     const { hours, minutes } = getTimeParts(pickerValue);
     const activeMode = this.hourMode;
     const suffix = hours >= 12 ? "PM" : "AM";
-    const hourItems = activeMode === "12" ? range(1, 12) : range(1, 24);
-    const activeHour = activeMode === "12" ? hours % 12 || 12 : hours === 0 ? 24 : hours;
-    const minuteItems = range(0, 59, Math.max(1, Math.min(30, this.stepMinutes)));
+    const hourItems = activeMode === "12" ? range(1, 12) :
+      activeMode === "1-24" ? range(1, 24) : range(0, 23);
+    const activeHour = activeMode === "12" ? hours % 12 || 12 :
+      activeMode === "1-24" && hours === 0 ? 24 : hours;
+    const minuteItems = pickerMinuteItems(this.stepMinutes, complete ? minutes : null);
 
     this._hourWheel.replaceChildren(
       ...hourItems.map(hour =>
@@ -1266,12 +1292,17 @@ export class DateTimeInput extends DateTimeInputBase {
       return;
     }
 
-    if (this._picker.hidden) {
+    const opening = this._picker.hidden;
+    if (opening) {
+      this._viewDate = parseDateValue(this._value)?.date ?? new Date();
       this._pendingValue = this._value || this._defaultDateTimeValue();
     }
 
     this._renderPicker();
-    if (this._showPickerOverlay()) this._input?.focus();
+    if (this._showPickerOverlay()) {
+      if (opening) this._revealTimeSelection();
+      this._input?.focus();
+    }
   }
 
   _hidePicker() {
@@ -1301,7 +1332,7 @@ export class DateTimeInput extends DateTimeInputBase {
   _renderCalendar() {
     renderCalendar({
       viewDate: this._viewDate,
-      selectedDateText: parseDateTimeValue(this._getPickerValue())?.dateText ?? "",
+      selectedDateText: parseDateValue(this._getPickerValue())?.dateText ?? "",
       title: this._calendarTitle,
       grid: this._calendarGrid,
       onSelect: value => this._setDatePart(value)
@@ -1318,9 +1349,11 @@ export class DateTimeInput extends DateTimeInputBase {
     const parts = selectedParts ?? { hours: 0, minutes: 0 };
     const activeMode = this.hourMode;
     const suffix = parts.hours >= 12 ? "PM" : "AM";
-    const hourItems = activeMode === "12" ? range(1, 12) : range(1, 24);
-    const activeHour = activeMode === "12" ? parts.hours % 12 || 12 : parts.hours === 0 ? 24 : parts.hours;
-    const minuteItems = range(0, 59, Math.max(1, Math.min(30, this.stepMinutes)));
+    const hourItems = activeMode === "12" ? range(1, 12) :
+      activeMode === "1-24" ? range(1, 24) : range(0, 23);
+    const activeHour = activeMode === "12" ? parts.hours % 12 || 12 :
+      activeMode === "1-24" && parts.hours === 0 ? 24 : parts.hours;
+    const minuteItems = pickerMinuteItems(this.stepMinutes, complete ? parts.minutes : null);
 
     this._hourWheel.replaceChildren(
       ...hourItems.map(hour =>
@@ -1410,7 +1443,7 @@ export class DateTimeInput extends DateTimeInputBase {
   _previewPickerValue(value) {
     this._pendingValue = value;
     this._syncInput(value);
-    this._viewDate = parseDateTimeValue(value)?.date ?? this._viewDate;
+    this._viewDate = parseDateValue(value)?.date ?? this._viewDate;
     this._renderPicker();
   }
 
@@ -1426,7 +1459,7 @@ export class DateTimeInput extends DateTimeInputBase {
   }
 
   _cancelPicker() {
-    this._viewDate = parseDateTimeValue(this._value)?.date ?? this._viewDate;
+    this._viewDate = parseDateValue(this._value)?.date ?? this._viewDate;
     this._hidePicker();
     this._restorePickerFocus();
   }
@@ -1661,6 +1694,17 @@ function getTimeParts(value) {
     hours: clampNumber(hoursText, 0, 23),
     minutes: clampNumber(minutesText, 0, 59)
   };
+}
+
+function pickerMinuteItems(stepMinutes, selectedMinute) {
+  const items = range(0, 59, Math.max(1, Math.min(30, stepMinutes)));
+  // The step is a navigation convenience, not a restriction on stored
+  // values. Keep an existing off-step minute selectable without rounding.
+  if (selectedMinute != null && !items.includes(selectedMinute)) {
+    items.push(selectedMinute);
+    items.sort((a, b) => a - b);
+  }
+  return items;
 }
 
 function range(start, end, step = 1) {

@@ -1,5 +1,11 @@
 # Tæt UI changes
 
+## 0.6.0-rc.10 - picker selection synchronization, 2026-12-28
+
+- Open DateInput and DateTimeInput calendars at the current stored date instead of a stale initial month. Keep today's marker separate from the selected date.
+- Reveal the selected time wheels on open, preserve off-step minutes, and respect the configured hour mode at midnight.
+- Reveal the saved selection in long SelectInput, DropDownList and MultiSelectDropDown popups; reset stale user search on reopen only if it hides the saved selection, while preserving explicit API filters. Keep non-searchable lists inside their scrollable popup in Firefox.
+
 ## 0.6.0-rc.9 - reliability and internal cleanup, 2026-12-22
 
 - Form checks its flat field namespace across nested containers. Rename duplicate fields before upgrading. Constructor defaults apply once. Reset follows the field instance and its Form clean baseline, including replacements. A vetoed removal keeps the field visible.

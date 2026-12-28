@@ -1,6 +1,6 @@
 # Roadmap
 
-0.6.0-rc.9 focuses on form values, model lifetime, remote loads and bounded history.
+0.6.0-rc.10 fixes stored-value synchronization in temporal and choice popups while preserving rc.9 reliability contracts.
 
 - Complete actual unit/types/package/build/browser gates and native support scope.
 - Preserve Form mutations, terminal ownership, callback lifetime and silent sync.

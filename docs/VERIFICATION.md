@@ -1975,3 +1975,45 @@ New `browser-tests/grid-footer-content.spec.js` is included in the compat suite:
 ## 2026-11-12 rc.8 final source gate
 
 Before release metadata edits, the complete tracked/untracked source snapshot matched SHA-256 f3d234ed7a61d6a01170b7fd1d94ac72e1ff057eb71ebd3a74bedf623cc9f345 byte-for-byte. Final gate completed at 15:13:12 UTC: npm test (601 syntax files, 1353 unit tests, API/package/provenance and installed TS/JS consumers), build, bundle checks, 42 bundle browser checks, and full compatibility: 3815 passed, 16 explicitly skipped, zero failures. All five stage exits were zero; snapshot unchanged before/after. Windows/SANDRA with Chromium, Firefox and WebKit; this is not native screen-reader or macOS host certification. Ignored local evidence: footer-final-status.json and matching logs/manifests under test-results. Release metadata/package checks and remote CI are verified separately.
+
+## 2026-12-28: picker opening and stored selection audit
+
+Validation of the rc.10 fix was performed on a local working tree based on rc.9 revision 6c84558, before the rc.10 version metadata was finalized.
+DateInput/DateTimeInput now anchor a newly opened calendar to the current
+stored date, not its constructor-time view. TimeInput/DateTimeInput reveal
+the selected hour and exact minute, including off-step minutes and the
+configured midnight presentation. SelectInput/DropDownList/MultiSelectDropDown
+reveal the stored selection; all selected records remain selected, and the
+first in display order is brought into view. A stale user search is reset only
+when it would hide a resolved selected record; matching user searches and
+explicit API filters are retained. A non-searchable list uses the constrained
+grid track in Firefox. No public exports or Grid source/candidate hashes changed.
+
+- Red checks on the original source: eight calendar/time scenarios failed on
+  the stale month or missing exact minute, and five custom-list scenarios
+  failed on the selected row being outside the viewport. Native Select,
+  ColorPicker, RGBColorPicker and CMYKColorPicker passed their stored-value
+  checks without runtime changes. New regressions are tagged @input-editing.
+- Date/time lifecycle: 39/39 across Chromium, Firefox and WebKit. Choice
+  lifecycle: 42/42 after fixing the Firefox overflow. The installed package
+  consumer then exposed the pre-existing matching-search persistence contract;
+  the final fix preserves it. Final focused compatibility rerun: 129/129
+  across all three engines, including Select/DropDownList/MultiSelect,
+  color/native choices, accessibility and Grid/TreeGrid select integration.
+- Complete Chromium run before the final search-compatibility refinement:
+  1,492 of 1,498 passed with 24 workers; six 30-second timeouts in Grid,
+  TreeGrid, transfer, workbench and TabBar scenarios all passed at their
+  original timeout with one worker. The aggregate command exited nonzero;
+  all scenarios passed across the two runs. The final search refinement was
+  then covered by the targeted 129-case compatibility rerun and installed
+  consumer; the full 1,498-case suite was not repeated after that refinement.
+- Final npm test passed: 603 syntax files, API inventory, 302 source/resources,
+  48 candidate hashes, all 1,382 Node tests, installed TypeScript 5.9.3 and
+  JavaScript consumers. Final npm run test:types:browser passed, including
+  the installed choice, date/time, remaining input and Grid/TreeGrid consumers.
+- Final npm run test:bundle passed: build, bundle checks and 42/42 browser
+  checks across Chromium, Firefox and WebKit. Local release prerequisites
+  and final npm pack --dry-run --json --ignore-scripts passed. The existing
+  TAET_UI_LOCAL_FIXTURES=1 test option served local fixture HTML to avoid
+  AdGuard injecting requests into offline bundle/font tests; no security
+  settings changed. At this validation checkpoint, no publication, push or commit had occurred.

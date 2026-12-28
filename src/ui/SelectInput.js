@@ -55,6 +55,7 @@ export class SelectInput extends TextField {
     this._listElement = null;
     this._activeId = null;
     this._query = "";
+    this._queryFromUser = false;
     this._itemKeysById = new Map();
     this._idsByItemKey = new Map();
     this._ownsData = !options.data;
@@ -169,6 +170,7 @@ export class SelectInput extends TextField {
     search.className = "dui-dropdown-list__search";
     search.type = "text";
     search.placeholder = this.searchPlaceholder;
+    search.value = this._query;
     search.hidden = !this.searchable;
 
     const list = document.createElement("div");
@@ -336,6 +338,23 @@ export class SelectInput extends TextField {
       return this;
     }
 
+    if (this._popupElement.hidden) {
+      // Start a new navigation session from the committed selection. Preserve
+      // the user's last search when it still includes the selected records.
+      // Discard a stale user search that would hide one of them; an explicit
+      // API filter remains authoritative even when it excludes the selection.
+      this._activeId = null;
+      if (this._queryFromUser && this._query.trim()) {
+        const selected = this.data.all().filter(item => this._isSelectedId(this.data.idOf(item)));
+        const visible = selected.length ? new Set(this._getFilteredItems()) : null;
+        if (this.destroyed || !this._popupElement || !this._popupElement.hidden) return this;
+        if (visible && selected.some(item => !visible.has(item))) {
+          this._query = "";
+          this._queryFromUser = false;
+          if (this._searchElement) this._searchElement.value = "";
+        }
+      }
+    }
     this.overlayManager.getRoot().appendChild(this._popupElement);
     this._popupElement.hidden = false;
     this._displayElement?.setAttribute("aria-expanded", "true");
@@ -368,6 +387,7 @@ export class SelectInput extends TextField {
     if (this.searchable) {
       this._searchElement?.focus();
     }
+    this._scrollActiveIntoView();
 
     if (!options.silent) this.events.emit("open", {
       source: this,
@@ -436,8 +456,15 @@ export class SelectInput extends TextField {
     this._assertMutable("setFilter");
     const oldValue = this._query;
     this._query = String(query ?? "");
+    this._queryFromUser = options.userAction === true;
+    if (this._searchElement && this._searchElement.value !== this._query) {
+      this._searchElement.value = this._query;
+    }
     this._activeId = null;
     this._renderItems();
+    if (!this.destroyed && this._popupElement && !this._popupElement.hidden) {
+      this._scrollActiveIntoView();
+    }
 
     if (!options.silent && !this.destroyed && oldValue !== this._query) {
       this.events.emit("filterChange", {
@@ -911,7 +938,21 @@ export class SelectInput extends TextField {
 
     const key = this._itemKeysById.get(this._activeId);
     const row = key ? this._listElement.querySelector(`[data-dui-dropdown-item-id="${CSS.escape(key)}"]`) : null;
-    row?.scrollIntoView?.({ block: "nearest" });
+    const list = this._listElement;
+    if (!row) {
+      list.scrollTop = 0;
+      return;
+    }
+    // Do not scroll the form, document, or other ancestors of the popup.
+    const scale = overlayScale(list);
+    const bounds = row.getBoundingClientRect();
+    const top = list.getBoundingClientRect().top + list.clientTop * scale;
+    const bottom = top + list.clientHeight * scale;
+    if (bounds.top < top || bounds.height > bottom - top) {
+      list.scrollTop += (bounds.top - top) / scale;
+    } else if (bounds.bottom > bottom) {
+      list.scrollTop += (bounds.bottom - bottom) / scale;
+    }
   }
 
   _getItemFromElement(element) {

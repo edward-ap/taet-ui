@@ -555,6 +555,15 @@ contains source, typed ID, filtered index and selected/active flags. Return a DO
 Node or scalar display content synchronously. filterPredicate receives a trimmed,
 lowercase query; filterChange reports the original string passed to setFilter.
 
+A newly opened custom popup starts at the currently selected item, scrolled
+into the visible list. For multiple selection, all matching values remain
+selected and the first selected row in display order is revealed. When nothing
+is selected, the first visible row is the keyboard navigation target, not a
+new value. A search typed in the popup is retained on reopening when it still
+includes every resolved selected record; it resets silently if it would hide
+one of them. An explicitly set API filter remains active and may deliberately
+exclude selected items. Opening does not write a value or change dirty state.
+
 openPopup and closePopup return the control; opening supports provenance but no
 silent option. closePopup supports silent, reason and restoreFocus. togglePopup
 takes no options. Native presentation has no custom popup to open. The borrowed
@@ -702,8 +711,16 @@ buttons; the picker minute list uses a bounded 1..30 interval. Use positive fini
 integer intervals. DateTimeInput uses these settings for its time picker; its text
 display remains YYYY-MM-DD HH:mm even in 12-hour picker mode.
 
-The calendar button or Alt+ArrowDown opens the picker. DateInput day selection
-commits immediately; Clear commits an empty value. TimeInput/DateTimeInput wheels
+The calendar button or Alt+ArrowDown opens the picker. A new calendar opening
+starts at the stored date's month (the current month when no date is available),
+with the selected day distinct from today's outline. A complete date part in a
+DateTimeInput is shown even if its time is incomplete. Browsing another month
+without a selection does not change the stored date or the next opening.
+Time wheels scroll the selected hour and minute into view on open, use the
+configured hour mode (00 in 0-23, 24 in 1-24 at midnight), and include the exact
+stored minute even when it is not on the configured minute step.
+DateInput day selection commits immediately; Clear commits an empty value.
+TimeInput/DateTimeInput wheels
 preview text without changing value/dirty state or emitting value events. OK runs
 the ordinary cancellable value pipeline, then closes; veto restores the committed
 value. Cancel, Escape and outside dismissal discard the draft. Cancel restores the

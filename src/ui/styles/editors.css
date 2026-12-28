@@ -454,6 +454,8 @@
 }
 
 .dui-dropdown-list__items {
+  /* Keep the scrollable list in the constrained track even without search. */
+  grid-row: 2;
   min-height: 0;
   overflow: auto;
 }
